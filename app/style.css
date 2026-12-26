@@ -1,0 +1,140 @@
+/* Colours follow the theme of the LoxBerry. The second value is for LoxBerry 3, which has no themes. */
+.ex {
+  --ex-text: var(--lb-text, #171717);
+  --ex-soft: var(--lb-text-secondary, #525252);
+  --ex-card: var(--lb-card-bg, #fff);
+  --ex-line: var(--lb-border-color, #ddd);
+  --ex-green: var(--lb-primary, #6dac20);
+  --ex-red: var(--lb-danger, #dc2626);
+  --ex-red: color-mix(in srgb, var(--lb-danger, #dc2626) 70%, var(--ex-text)); /* readable on dark themes too */
+  --ex-amber: var(--lb-warning, #ca8a04);
+  --ex-radius: var(--lb-radius, 4px);
+  box-sizing: border-box;
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 0 16px 16px;
+  container-type: inline-size;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  color: var(--ex-text);
+  font: 400 15px/1.5 var(--lb-font, system-ui, sans-serif);
+  text-align: left;
+  text-shadow: none;
+}
+.ex *, .ex *::before { box-sizing: border-box; text-shadow: none; }
+.ex h2, .ex h3, .ex p { margin: 0; color: inherit; font-family: inherit; }
+.ex h2 { font-size: 18px; line-height: 1.35; font-weight: 600; }
+.ex small, .ex p { font-size: 14px; color: var(--ex-soft); }
+.ex a { color: inherit; font-weight: 500; }
+.ex .ex-error { color: var(--ex-red); }
+.ex :focus-visible { outline: 2px solid var(--ex-green); outline-offset: 2px; }
+
+.ex-tabs { display: flex; flex-wrap: wrap; gap: 4px 24px; border-bottom: 1px solid var(--ex-line); }
+.ex .ex-tabs a { padding: 8px 0; margin-bottom: -1px; border-bottom: 3px solid transparent; text-decoration: none; color: var(--ex-soft); }
+.ex .ex-tabs a[aria-current] { border-color: var(--ex-green); color: var(--ex-text); font-weight: 600; }
+.ex .ex-tabs .ex-doc { margin-left: auto; }
+.ex .ex-tabs a:hover { color: var(--ex-text); }
+
+.ex-card {
+  min-width: 0;
+  padding: 20px;
+  background: var(--ex-card);
+  border: var(--lb-card-border, 1px solid #ddd);
+  border-radius: var(--ex-radius);
+  box-shadow: var(--lb-card-shadow, none);
+}
+
+.ex .ex-btn {
+  width: auto; min-height: 40px; margin: 0; padding: 8px 16px;
+  border: 1px solid var(--ex-line); border-radius: var(--lb-btn-radius, 4px);
+  background: transparent; color: var(--ex-text);
+  font: 600 14px/1.4 var(--lb-font, system-ui, sans-serif); cursor: pointer; box-shadow: none;
+}
+.ex .ex-btn:hover:not(:disabled) { border-color: currentColor; }
+.ex .ex-btn:disabled { opacity: .5; cursor: default; }
+.ex .ex-primary { background: var(--lb-btn-primary-bg, #6dac20); border-color: var(--lb-btn-primary-border, #5a9418); color: var(--lb-btn-primary-text, #fff); }
+.ex .ex-danger { color: var(--ex-red); }
+.ex .ex-danger:hover:not(:disabled) { border-color: var(--ex-red); }
+.ex .ex-small { min-height: 32px; padding: 4px 12px; }
+
+.ex-status { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px; }
+.ex-dot { flex: none; width: 14px; height: 14px; border-radius: 50%; background: var(--ex-soft); }
+[data-state='on'] .ex-dot { background: var(--ex-green); }
+[data-state='error'] .ex-dot { background: var(--ex-red); }
+[data-state='wait'] .ex-dot { background: var(--ex-amber); animation: ex-wait 1s ease-in-out infinite alternate; }
+@keyframes ex-wait { to { opacity: .3; } }
+.ex-status-text { flex: 1 1 260px; min-width: 0; }
+.ex .ex-status h2 { font-size: 22px; }
+.ex-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.ex-status > .ex-error { flex-basis: 100%; }
+
+.ex-values { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
+.ex-value { display: flex; flex-direction: column; gap: 4px; min-height: 148px; }
+.ex .ex-value h3 { font-size: 14px; line-height: 1.4; font-weight: 500; color: var(--ex-soft); }
+.ex-value strong { font-size: 28px; line-height: 1.2; font-weight: 600; font-variant-numeric: tabular-nums; }
+.ex-value > :nth-child(3) { margin-top: auto; }
+.ex-pale strong { color: var(--ex-soft); }
+.ex-curve { display: block; width: 100%; height: 44px; border-bottom: 1px solid var(--ex-line); }
+.ex-line { fill: none; stroke: var(--ex-green); stroke-width: 2; vector-effect: non-scaling-stroke; }
+.ex-area { fill: var(--ex-green); opacity: .14; }
+.ex-bar { height: 8px; border-radius: 4px; overflow: hidden; background: var(--ex-line); }
+.ex-bar i { display: block; height: 100%; background: var(--ex-green); }
+
+.ex select, .ex input[type='text'], .ex input[type='search'] {
+  width: auto; min-width: 0; height: 40px; margin: 0; padding: 0 12px;
+  border: 1px solid var(--lb-input-border, #ccc); border-radius: var(--lb-btn-radius, 4px);
+  background-color: var(--lb-input-bg, #fff); color: var(--lb-input-text, #171717);
+  font: 400 15px/1.4 var(--lb-font, system-ui, sans-serif); box-shadow: none;
+}
+.ex .ex-check { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 15px; font-weight: 400; color: var(--ex-text); cursor: pointer; }
+.ex .ex-check input {
+  position: static; flex: none; width: 18px; height: 18px; min-width: 0; margin: 0; padding: 0;
+  opacity: 1; appearance: auto; accent-color: var(--ex-green);
+}
+
+.ex .ex-log { padding: 0; overflow: hidden; }
+.ex-log header, .ex-log footer { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 12px 20px; }
+.ex-log h2 { margin-right: auto; }
+.ex .ex-log input[type='search'] { flex: 0 1 200px; }
+.ex-lines { height: 380px; overflow: auto; border: solid var(--ex-line); border-width: 1px 0; padding: 8px 0; font: 13px/1.55 var(--lb-font-mono, monospace); }
+.ex-line-row { display: grid; grid-template-columns: 15ch 5ch minmax(6em, 11em) minmax(0, 1fr); gap: 0 12px; padding: 1px 20px; }
+.ex-line-row time, .ex-source { color: var(--ex-soft); }
+.ex-line-row b { font-weight: 600; }
+.ex-line-row span { overflow-wrap: anywhere; }
+[data-level='error'].ex-line-row b { color: var(--ex-red); }
+[data-level='warning'].ex-line-row b { color: var(--ex-amber); }
+.ex-line-row pre { margin: 2px 0 6px; padding: 0; border: 0; background: none; color: var(--ex-soft); font: inherit; white-space: pre-wrap; }
+.ex .ex-empty { padding: 24px 20px; font-family: var(--lb-font, system-ui, sans-serif); }
+.ex-log footer a { font-size: 14px; }
+.ex-log footer .ex-btn { margin-left: auto; }
+
+.ex-settings { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 360px), 1fr)); gap: 32px 48px; align-items: start; }
+.ex-settings fieldset { display: grid; gap: 16px; min-width: 0; margin: 0; padding: 0; border: 0; }
+.ex-settings legend { padding: 0 0 12px; color: var(--ex-text); font-size: 18px; font-weight: 600; }
+.ex-field { display: grid; gap: 4px; }
+.ex .ex-field label { margin: 0; color: var(--ex-text); font-size: 15px; font-weight: 600; }
+.ex .ex-field input { width: 8em; }
+.ex .ex-field input[aria-invalid='true'] { border-color: var(--ex-red); }
+.ex .ex-level { align-items: flex-start; }
+.ex .ex-level input { margin-top: 2px; }
+.ex-level b, .ex-level small { display: block; }
+.ex-level b { font-weight: 600; }
+.ex-settings footer { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px; }
+.ex .ex-settings > .ex-btn { justify-self: start; }
+
+@container (max-width: 860px) { .ex-values { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 600px) {
+  .ex { padding: 0 0 12px; gap: 12px; }
+  .ex-tabs { column-gap: 14px; }
+  .ex .ex-value { min-height: 132px; padding: 12px; }
+  .ex-value strong { font-size: 24px; }
+  .ex-card { padding: 16px; }
+  .ex-log header, .ex-log footer { padding: 12px 16px; }
+  .ex-log h2, .ex .ex-log input[type='search'] { flex: 1 1 100%; }
+  .ex-log select { flex: 1 1 40%; }
+  .ex-line-row { grid-template-columns: auto auto 1fr; padding: 4px 16px; }
+  .ex-message { grid-column: 1 / -1; }
+  .ex-values { gap: 12px; }
+}
+@media (prefers-reduced-motion: reduce) { .ex-dot { animation: none !important; } }
