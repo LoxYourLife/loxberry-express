@@ -1,97 +1,80 @@
 <template>
-  <div class="row">
-    <div class="col-12">
-      <div class="text-h5 self-end">Settings</div>
-      <q-separator spaced />
-    </div>
-  </div>
-  <div class="row">
-    <div class="col-12" v-if="error">
-      <q-banner class="bg-red text-white q-my-md">
-        <template v-slot:avatar>
-          <q-icon name="error" color="error" />
-        </template>
-        {{error}}
-      </q-banner>
-
-    </div>
-    <div class="col-5">
-      <q-input name="ip" :ref="formFields.expressPort" :disable="isSaving || isLoading" :loading="isLoading" v-model="config.expressPort" label="Express Server Port" hint="Please specify on which port the express server should run. Default port is 3300." :rules="portValidation" data-role="none" />
-      <q-input name="port" :ref="formFields.managerPort" :disable="isSaving || isLoading" :loading="isLoading" v-model="config.managerPort" label="Express Manager Port" hint="Please specify on which port the Express Server Manager app should run. This service is providing the telemetry data and the log files and controls the express server." :rules="portValidation" data-role="none" />
-    </div>
-    <q-space />
-    <div class="col-6">
-      <div class="text-h5 q-mb-md self-end">Log Level</div>
-      <div class="q-gutter-md">
-        <q-toggle v-model="config.loglevel.info" keep-color size="lg" color="primary" label="Info" />
-        <q-toggle v-model="config.loglevel.debug" keep-color size="lg" color="accent" label="Debug" />
-        <q-toggle v-model="config.loglevel.warning" keep-color size="lg" color="warning" label="Warning" />
-        <q-toggle v-model="config.loglevel.error" keep-color size="lg" color="negative" label="Error" />
+  <section v-if="state === 'failed'" class="ex-card ex-settings">
+    <p class="ex-error" role="alert">{{ t('loadError') }}</p>
+    <button type="button" class="ex-btn" data-role="none" @click="load">{{ t('retry') }}</button>
+  </section>
+  <form v-else-if="config" class="ex-card ex-settings" data-role="none" data-ajax="false" novalidate @submit.prevent="save">
+    <fieldset>
+      <legend>{{ t('ports') }}</legend>
+      <div v-for="name in ['expressPort', 'managerPort']" :key="name" class="ex-field">
+        <label :for="`ex-${name}`">{{ t(name) }}</label>
+        <input :id="`ex-${name}`" v-model.trim="config[name]" type="text" inputmode="numeric" maxlength="5" autocomplete="off" data-role="none" :aria-invalid="!!errors[name]" :aria-describedby="`ex-${name}-hint`" @input="message = null" />
+        <p :id="`ex-${name}-hint`" :class="{ 'ex-error': errors[name] }">{{ errors[name] || t(`${name}Hint`) }}</p>
       </div>
-    </div>
-  </div>
-  <div class="row q-my-xl">
-    <div class="col-5 text-right">
-      <q-btn :loading="isSaving" :disable="!isSaving && isLoading" push color="light-green-7" icon="save" size="md" label="Speichern" @click="saveSettings" />
-    </div>
-    <q-space />
-  </div>
-
+    </fieldset>
+    <fieldset>
+      <legend>{{ t('loglevel') }}</legend>
+      <p>{{ t('loglevelHint') }}</p>
+      <label v-for="name in ['error', 'warning', 'info', 'debug']" :key="name" class="ex-check ex-level" :data-level="name">
+        <input v-model="config.loglevel[name]" type="checkbox" data-role="none" @change="message = null" />
+        <span><b>{{ t(name) }}</b><small>{{ t(`${name}Hint`) }}</small></span>
+      </label>
+    </fieldset>
+    <footer>
+      <button type="submit" class="ex-btn ex-primary" data-role="none" :disabled="state === 'saving' || invalid">{{ t(state === 'saving' ? 'saving' : 'save') }}</button>
+      <span v-if="message" role="status" :class="{ 'ex-error': message === 'saveError' }">{{ t(message) }}</span>
+    </footer>
+  </form>
 </template>
-<style>
-div.q-toggle__label {
-  font-size: 12px;
-}
-.q-toggle .ui-checkbox {
-  margin: 0 !important;
-}
-</style>
-<script>
-import { ref } from 'vue';
-import { useStore, mapState } from 'vuex';
-import actionStore from '../store/actions';
 
-export default {
-  computed: {
-    ...mapState('Global', {
-      error: 'error',
-      isLoading: 'isLoading',
-      isSaving: 'isSaving'
-    }),
-    ...mapState('Settings', { config: 'config' })
-  },
-  setup() {
-    const store = useStore();
-    const formFields = {
-      expressPort: ref(),
-      managerPort: ref()
-    };
+<script setup>
+import { computed, ref } from 'vue';
+import { t } from '../lib/i18n';
+import { live, connect } from '../lib/live';
+import { loadConfig, saveConfig } from '../lib/api';
 
-    const portValidation = [
-      (v) => {
-        const valid =
-          v == null ||
-          /^((6553[0-5])|(655[0-2][0-9])|(65[0-4][0-9]{2})|(6[0-4][0-9]{3})|([1-5][0-9]{4})|([0-5]{0,5})|([0-9]{1,4}))$/.test(v);
-        return valid || 'Please enter a port between 0 and 65535.';
-      }
-    ];
+const config = ref(null);
+const state = ref('loading'); // loading, ready, saving, failed
+const message = ref(null);
+let saved = null;
 
-    const saveSettings = async () => {
-      const fields = Object.values(formFields).filter((field) => field.value && field.value.validate);
-
-      fields.forEach((field) => field.value.validate());
-      const errorField = fields.find((field) => field.value.hasError);
-
-      if (errorField === undefined) {
-        await store.dispatch(actionStore.actionTypes.SAVE_SETTINGS, null, { root: true });
-      }
-    };
-
-    return {
-      formFields,
-      portValidation,
-      saveSettings
-    };
+const load = async () => {
+  state.value = 'loading';
+  try {
+    const data = await loadConfig();
+    config.value = { ...data, expressPort: `${data.expressPort}`, managerPort: `${data.managerPort}` };
+    saved = { ...config.value };
+    state.value = 'ready';
+  } catch {
+    state.value = 'failed';
   }
 };
+
+const errors = computed(() => {
+  const { expressPort, managerPort } = config.value;
+  const check = (port) => (/^[1-9]\d{0,4}$/.test(port) && Number(port) <= 65535 ? null : t('portInvalid'));
+  const result = { expressPort: check(expressPort), managerPort: check(managerPort) };
+  if (!result.managerPort && expressPort === managerPort) result.managerPort = t('portSame');
+  return result;
+});
+const invalid = computed(() => !!(errors.value.expressPort || errors.value.managerPort));
+
+const save = async () => {
+  if (invalid.value) return;
+  state.value = 'saving';
+  message.value = null;
+  const data = { ...config.value };
+  try {
+    await saveConfig(data);
+    const restart = data.expressPort !== saved.expressPort || data.managerPort !== saved.managerPort;
+    message.value = restart ? 'savedRestart' : 'saved';
+    saved = data;
+    if (data.managerPort !== live.port) connect(data.managerPort);
+  } catch {
+    message.value = 'saveError';
+  }
+  state.value = 'ready';
+};
+
+load();
 </script>

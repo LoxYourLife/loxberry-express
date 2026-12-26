@@ -1,14 +1,13 @@
 import { defineConfig } from 'vite';
 import vue from '@vitejs/plugin-vue';
 import { resolve } from 'path';
-import { quasar } from '@quasar/vite-plugin';
 
 module.exports = defineConfig(({ command, mode }) => {
   const isProduction = mode === 'production';
   return {
     base: isProduction ? '/admin/plugins/express' : '',
     root: 'app',
-    plugins: [vue(), quasar({ sassVariables: 'app/quasar.extras.sass', autoImportComponentCase: 'combined' })],
+    plugins: [vue()],
     build: {
       outDir: resolve(__dirname, 'build'),
       assetsDir: 'assets',

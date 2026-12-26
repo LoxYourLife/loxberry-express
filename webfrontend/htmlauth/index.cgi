@@ -27,6 +27,14 @@ if( $q->{ajax} ) {
   );
   %L = LoxBerry::System::readlanguage($template, "language.ini");
 
+  # The page needs the port of the manager to start Express when it is stopped
+  my $jsonobj = LoxBerry::JSON->new();
+  my $config = $jsonobj->open(filename => "$lbpconfigdir/express.json", readonly => 1);
+  $template->param(
+    LANG => LoxBerry::System::lblanguage(),
+    MANAGERPORT => $config && $config->{managerPort} || 3301,
+  );
+
   my $plugintitle = "Express " . LoxBerry::System::pluginversion();
   my $helplink = "";
   my $helptemplate = "";
