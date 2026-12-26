@@ -40,7 +40,8 @@ const getLanguage = async (defaultLanguage, templatePath) => {
     languages = {};
   }
 
-  return i18next.init({
+  // Own instance per request. The global one would hand out the translations of whichever plugin was requested last.
+  return i18next.createInstance().init({
     lng: defaultLanguage,
     fallbackLng: Object.keys(languages),
     debug: false,
@@ -48,33 +49,52 @@ const getLanguage = async (defaultLanguage, templatePath) => {
   });
 };
 
-const secureRouter = (router) => {
-  const secure = (method) => {
-    const orignalMethod = method.bind(router);
-    return (route, handler) =>
-      orignalMethod(route, async (req, res, next) => {
-        try {
-          await handler(req, res, next);
-          next();
-        } catch (e) {
-          next(e);
-        }
-      });
+// Express 4 does not catch errors of async handlers, they would end the whole server and with it all other plugins.
+const secureHandler = (handler) => {
+  if (Array.isArray(handler)) return handler.map(secureHandler);
+  if (!_.isFunction(handler)) return handler;
+  // Express detects error handlers by their 4 arguments
+  if (handler.length === 4) {
+    return async (error, req, res, next) => {
+      try {
+        await handler(error, req, res, next);
+      } catch (e) {
+        next(e);
+      }
+    };
+  }
+  return async (req, res, next) => {
+    try {
+      await handler(req, res, next);
+    } catch (e) {
+      next(e);
+    }
   };
-  router.get = secure(router.get);
-  router.post = secure(router.post);
-  router.put = secure(router.put);
-  router.patch = secure(router.patch);
-  router.delete = secure(router.delete);
-  router.options = secure(router.options);
-  router.head = secure(router.head);
-  router.link = secure(router.link);
-  router.unlink = secure(router.unlink);
-  router.purge = secure(router.purge);
-  router.lock = secure(router.lock);
-  router.unlock = secure(router.unlock);
-  router.propfind = secure(router.propfind);
-  router.use = secure(router.use);
+};
+
+const routerMethods = [
+  'all',
+  'get',
+  'post',
+  'put',
+  'patch',
+  'delete',
+  'options',
+  'head',
+  'link',
+  'unlink',
+  'purge',
+  'lock',
+  'unlock',
+  'propfind',
+  'use'
+];
+
+const secureRouter = (router) => {
+  routerMethods.forEach((method) => {
+    const originalMethod = router[method].bind(router);
+    router[method] = (...args) => originalMethod(...args.map(secureHandler));
+  });
 
   return router;
 };
@@ -127,32 +147,45 @@ module.exports = ({ app, language, config, auth }) => {
         return translate(context);
       };
 
-      await app.set('views', [...app.get('views'), templatePath]);
       const originalRender = res.render;
 
-      res.render = async (view, options, fn) => {
-        if (_.has(options, 'helpers')) {
-          options.helpers = _.assign({ t: handlbarsTranslate }, _.get(options, 'helpers'));
-        } else {
-          options.helpers = { t: handlbarsTranslate };
+      res.render = (view, options, fn) => {
+        if (_.isFunction(options)) {
+          fn = options;
+          options = {};
         }
+        options = options || {};
+        options.helpers = _.assign({ t: handlbarsTranslate }, options.helpers);
         if (!options.cache) {
           options.cache = false;
         }
-        await originalRender.call(res, view, options, fn);
+
+        // The template is looked up synchronously. Only add the folder of this plugin for that moment, otherwise
+        // other plugins would get this template if they use the same name.
+        const views = app.get('views');
+        app.set('views', [...views, templatePath]);
+        try {
+          return originalRender.call(res, view, options, fn);
+        } finally {
+          app.set('views', views);
+        }
       };
 
-      // Next is always called - due to secureRouter method
-      await plugin(req, res, (e) => {
+      // Only called when no route of the plugin has answered or when something went wrong
+      plugin(req, res, (e) => {
         if (e) {
           logger.error('Something went wrong', e);
+          if (req.ws) return req.ws.terminate();
+          if (res.writableEnded) return;
+          if (res.headersSent) return res.destroy();
           return res.status(500).send('error');
         }
 
-        app.set(
-          'views',
-          app.get('views').filter((p) => p !== templatePath)
-        );
+        // closes the websocket when there is no handler for it
+        if (req.ws) return next();
+
+        expressLogger.info(`Plugin "${pluginData.title}" has no route for ${req.method} ${req.url}`);
+        res.status(404).send('404');
       });
     } catch (e) {
       expressLogger.error('Something went wrong', e);
