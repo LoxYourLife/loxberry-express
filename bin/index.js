@@ -56,7 +56,11 @@ const createServer = async () => {
   app.use(express.json());
 
   const handlebars = engine({ extname: '.hbs', layoutsDir: path.resolve('./', 'views/layouts') });
-  app.engine('.hbs', handlebars);
+  app.engine('.hbs', async (view, options, callback) => {
+    // Menu and version of the LoxBerry can change while the server is running
+    if (options.layout !== false) await getLayout(logger);
+    handlebars(view, options, callback);
+  });
   app.set('view engine', '.hbs');
   app.set('views', [path.resolve('./', 'views')]);
 
