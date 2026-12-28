@@ -27,11 +27,11 @@ const request = async (method, params, id) => {
     const client = await getClient();
     const response = await client.request(method, params, id);
     if (response.error) {
-      throw response.error.message;
+      throw Error(response.error.message);
     }
     if (response.result) return response.result;
   } catch (e) {
-    throw Error('Loxberry JsonRpc not available.', e);
+    throw Error(`Loxberry JsonRpc not available. ${e.message}`);
   }
 };
 

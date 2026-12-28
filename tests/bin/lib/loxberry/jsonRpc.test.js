@@ -30,6 +30,6 @@ describe('jsonRpc', () => {
   it('rejects when the LoxBerry reports an error', async () => {
     fileHandler.readJson.mockResolvedValue({});
     mockRequest.mockResolvedValue({ error: { message: 'wrong' } });
-    await expect(getHeader()).rejects.toThrow('Loxberry JsonRpc not available.');
+    await expect(getHeader()).rejects.toThrow('Loxberry JsonRpc not available. wrong');
   });
 });
