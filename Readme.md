@@ -1,6 +1,10 @@
 [![Node.js CI](https://github.com/LoxYourLife/loxberry-express/actions/workflows/node.js.yml/badge.svg)](https://github.com/LoxYourLife/loxberry-express/actions/workflows/node.js.yml)
 
 
+# Deprecated
+
+this plugin is no longer maintained and therefore deprecated.
+
 # Loxberry Express Server Plugin
 
 This plugin allows you to create loxberry plugins easily with nodeJS and [ExpressJS] as the backend server.
