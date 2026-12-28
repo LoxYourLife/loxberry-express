@@ -32,11 +32,13 @@ fs.watch(configFile, {}, async () => {
 });
 
 wss.on('connection', (ws) => {
-  pm2Manager.startTelemetryInterval();
   clients.add(ws);
+  pm2Manager.startTelemetryInterval(ws);
+  const stopLogs = pm2Manager.readLogs(ws);
 
   ws.on('close', () => {
     clients.delete(ws);
+    stopLogs();
     pm2Manager.stopTelemetryInterval();
   });
 
