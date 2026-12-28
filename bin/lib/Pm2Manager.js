@@ -65,36 +65,28 @@ module.exports = class Pm2Manager {
   constructor(clients, logger) {
     this.clients = clients;
     this.telemetryInterval = null;
-    this.cachedTelemetry = {};
-    this.logReader = null;
-    this.errorLogReader = null;
     this.logger = logger;
   }
 
-  startTelemetryInterval() {
-    if (this.telemetryInterval === null || this.telemetryInterval._destroyed) {
-      this.telemetryInterval = setInterval(this.telemetry.bind(this), 10000);
-      this.readLogs();
-      this.readErrorLogs();
-      return this.telemetry();
+  startTelemetryInterval(ws) {
+    if (this.telemetryInterval === null) {
+      this.telemetryInterval = setInterval(() => this.telemetry(), 10000);
     }
-
-    this.broadcast(this.cachedTelemetry);
+    this.telemetry([ws]);
   }
 
   stopTelemetryInterval() {
     if (this.clients.size === 0) {
       clearInterval(this.telemetryInterval);
-      if (this.logReader !== null) this.logReader.kill('SIGHUP');
-      if (this.errorLogReader !== null) this.errorLogReader.kill('SIGHUP');
+      this.telemetryInterval = null;
     }
   }
 
-  async telemetry() {
+  async telemetry(clients = this.clients) {
     pm2.describe(expressConfig[0].name, (err, data) => {
-      if (err !== null) return (this.cachedTelemetry = { error: err });
+      if (err !== null) return this.logger.error('Unable to read the state of the Express Server', err);
       const telemetry = data.find((service) => service.name === expressConfig[0].name);
-      this.cachedTelemetry = {
+      const message = {
         telemetry: {
           name: _.get(telemetry, 'name'),
           pid: _.get(telemetry, 'pid'),
@@ -124,44 +116,31 @@ module.exports = class Pm2Manager {
         }
       };
 
-      this.broadcast(this.cachedTelemetry);
+      this.send(clients, message);
     });
   }
 
-  broadcast(data) {
-    this.clients.forEach((ws) => ws.send(JSON.stringify(data)));
+  send(clients, data) {
+    clients.forEach((ws) => ws.send(JSON.stringify(data)));
   }
 
-  async readLogs() {
-    this.logReader = await spawn('tail', ['-n', '200', '-f', expressConfig[0].out_file]);
-    this.logReader.stdout.on('data', (data) => {
+  // Every client reads the logs on its own, this way each one starts with the last 200 lines
+  readLogs(ws) {
+    const readers = [this.readLog(ws, 'logs', expressConfig[0].out_file), this.readLog(ws, 'errorLogs', expressConfig[0].error_file)];
+    return () => readers.forEach((reader) => reader.kill('SIGHUP'));
+  }
+
+  readLog(ws, name, file) {
+    const reader = spawn('tail', ['-n', '200', '-f', file]);
+    reader.stdout.on('data', (data) => {
       const filteredLogs = data
         .toString()
         .split('\n')
         .filter((entry) => !_.isEmpty(entry));
       const logs = logFormat(filteredLogs);
-      if (!_.isEmpty(logs)) this.broadcast({ logs });
+      if (!_.isEmpty(logs)) this.send([ws], { [name]: logs });
     });
-
-    this.logReader.on('close', () => {
-      this.logReader = null;
-    });
-  }
-
-  async readErrorLogs() {
-    this.errorLogReader = await spawn('tail', ['-n', '200', '-f', expressConfig[0].error_file]);
-    this.errorLogReader.stdout.on('data', (data) => {
-      const filteredLogs = data
-        .toString()
-        .split('\n')
-        .filter((entry) => !_.isEmpty(entry));
-      const errorLogs = logFormat(filteredLogs);
-      if (!_.isEmpty(errorLogs)) this.broadcast({ errorLogs });
-    });
-
-    this.errorLogReader.on('close', () => {
-      this.errorLogReader = null;
-    });
+    return reader;
   }
 
   async handleCommand(command) {

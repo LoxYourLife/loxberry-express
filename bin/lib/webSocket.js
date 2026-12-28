@@ -3,6 +3,7 @@ const http = require('http');
 const _ = require('lodash');
 
 const websockets = {};
+const maxWaitForHandler = 10000;
 
 const onUpgrade = (app) => (req, sock, head) => {
   if (_.get(req, 'headers.upgrade', '').toLowerCase() !== 'websocket') {
@@ -17,17 +18,26 @@ const onUpgrade = (app) => (req, sock, head) => {
 
   websockets[req.url].handleUpgrade(req, sock, head, (websocket) => {
     req.ws = websocket;
+    // The handler of the plugin is attached later. Until then messages have to wait, otherwise they would be lost.
+    websocket.pause();
     websocket.on('close', () => {
       if (websockets[req.url] && websockets[req.url].clients.size === 0) {
         delete websockets[req.url];
       }
     });
 
-    app.handle(req, new http.ServerResponse(req), () => {
+    const closeUnhandled = () => {
       if (!req.wsHandled) {
         sock.destroy();
       }
-    });
+    };
+    const res = new http.ServerResponse(req);
+    // Nobody would read this websocket, e.g. because the plugin is unknown (404) or has no such route
+    res.end = closeUnhandled;
+
+    setTimeout(closeUnhandled, maxWaitForHandler).unref();
+
+    app.handle(req, res, closeUnhandled);
   });
 };
 
@@ -53,6 +63,8 @@ const addWsToRouter = (router) => {
         next();
       } catch (error) {
         next(error);
+      } finally {
+        req.ws.resume();
       }
     });
   };
